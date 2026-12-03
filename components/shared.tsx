@@ -1,23 +1,65 @@
-import { Check, ChevronDown, ChevronUp, Crown, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crown, Sparkles, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Candidate, Phase } from "@/lib/game";
-import { phaseLabels } from "@/lib/presentation";
+import { candidatePortraits, phaseLabels } from "@/lib/presentation";
 import { places } from "@/lib/roster";
 
 export function Status({ phase }: { phase: Phase }) {
   return <span className={"status status-" + phase}><i aria-hidden="true" />{phaseLabels[phase]}</span>;
 }
 
-export function Portrait({ candidate, className = "" }: { candidate: Candidate; className?: string }) {
+export const portraitUrl = (key: string) => "/api/portrait/" + key;
+
+export function Portrait({ candidate, photo = candidate.portrait, className = "" }: { candidate: Candidate; photo?: string | null; className?: string }) {
   const hue = [...candidate.id].reduce((total, char) => total + char.charCodeAt(0), 0) % 6;
   const initials = candidate.name.split(/[\s-]+/).slice(0, 2).map((word) => word[0]).join("");
   return (
     <span className={"portrait hue-" + hue + " " + className} aria-hidden="true">
-      {candidate.portrait ? (
+      {photo ? (
         // The uploaded file is already served through the game and can change without a rebuild.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={"/api/portrait/" + candidate.portrait} alt="" loading="lazy" />
+        <img src={portraitUrl(photo)} alt="" loading="lazy" />
       ) : <><Sparkles className="portrait-sparkle" size={15} /><span>{initials}</span></>}
     </span>
+  );
+}
+
+export function PortraitGallery({ candidate, onClose }: { candidate: Candidate; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const [selected, setSelected] = useState(0);
+  const photos = candidatePortraits(candidate);
+  const index = Math.min(selected, photos.length - 1);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+  }, []);
+
+  function move(step: number) {
+    setSelected((index + step + photos.length) % photos.length);
+  }
+
+  return (
+    <dialog ref={dialog} className="portrait-gallery" aria-labelledby={title} onClose={onClose} onKeyDown={(event) => {
+      if (photos.length < 2) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    }}>
+      <header className="portrait-gallery-header">
+        <div><h2 id={title}>{candidate.name}</h2><p>{candidate.region}</p></div>
+        <button type="button" className="icon-button" aria-label="Fermer la galerie" onClick={() => dialog.current?.close()}><X size={20} /></button>
+      </header>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="portrait-gallery-photo" src={portraitUrl(photos[index])} alt={candidate.name} />
+      {photos.length > 1 && <div className="portrait-gallery-controls">
+        <button type="button" className="icon-button" aria-label="Photo précédente" onClick={() => move(-1)}><ChevronLeft size={22} /></button>
+        <span aria-live="polite">{index + 1} / {photos.length}</span>
+        <button type="button" className="icon-button" aria-label="Photo suivante" onClick={() => move(1)}><ChevronRight size={22} /></button>
+      </div>}
+    </dialog>
   );
 }
 

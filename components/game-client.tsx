@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowDown, Check, ChevronDown, Crown, LockKeyhole, Search, Sparkles, Trophy, Users } from "lucide-react";
+import { ArrowDown, Camera, Check, ChevronDown, Crown, LockKeyhole, Search, Sparkles, Trophy, Users } from "lucide-react";
 import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import type { PublicGame } from "@/lib/game";
 import { errorText, RequestError, send, usePolling } from "@/lib/client";
+import { candidatePortraits } from "@/lib/presentation";
 import { jokes, searchKey } from "@/lib/roster";
 import { Results } from "./results";
-import { Feedback, PickSlots, Portrait, Status } from "./shared";
+import { Feedback, PickSlots, Portrait, PortraitGallery, Status } from "./shared";
 
 const endpoint = "/api/game";
 type Draft = { round: string; playerId: string; revision: string | null; picks: string[] };
@@ -71,6 +72,7 @@ function Join({ game, busy, onJoin }: { game: PublicGame; busy: boolean; onJoin:
 export function GameClient() {
   const { data: game, error: network, refresh, accept } = usePolling<PublicGame>(endpoint);
   const [search, setSearch] = useState("");
+  const [galleryId, setGalleryId] = useState<string | null>(null);
   const query = useDeferredValue(searchKey(search.trim()));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState("");
@@ -81,6 +83,7 @@ export function GameClient() {
   const local = draft && draft.round === game?.round && draft.playerId === player?.id ? draft : null;
   const picks = local?.picks ?? game?.ownPrediction?.picks ?? [];
   const choices = game?.candidates.filter((candidate) => searchKey(candidate.region + " " + candidate.name).includes(query)) ?? [];
+  const gallery = game?.candidates.find((candidate) => candidate.id === galleryId && candidatePortraits(candidate).length > 0);
 
   function edit(next: string[]) {
     if (!game || !player || inFlight.current) return;
@@ -98,6 +101,7 @@ export function GameClient() {
     try {
       accept(await send<PublicGame>(endpoint, body));
       setDraft(null);
+      setGalleryId(null);
       setSearch("");
       if (success) setMessage(success);
       if (body && typeof body === "object" && "type" in body && body.type === "leave") {
@@ -171,19 +175,27 @@ export function GameClient() {
           <div className="candidate-grid">
             {choices.map((candidate) => {
               const rank = picks.indexOf(candidate.id);
+              const photoCount = candidatePortraits(candidate).length;
               return (
-                <button key={candidate.id} className={"candidate-card" + (rank >= 0 ? " picked" : "")}
-                  type="button" disabled={busy || rank >= 0 || picks.length >= 5} onClick={() => edit([...picks, candidate.id])}
-                  aria-label={candidate.region + " — " + candidate.name + (rank >= 0 ? ", place " + (rank + 1) : "")}>
-                  <Portrait candidate={candidate} />
-                  {rank >= 0 && <span className="candidate-rank" aria-hidden="true">{rank + 1}</span>}
-                  <span className="candidate-label"><strong>{candidate.region}</strong><span>{candidate.name}</span></span>
-                </button>
+                <article className="candidate-tile" key={candidate.id}>
+                  <button className={"candidate-card" + (rank >= 0 ? " picked" : "")}
+                    type="button" disabled={busy || rank >= 0 || picks.length >= 5} onClick={() => edit([...picks, candidate.id])}
+                    aria-label={candidate.region + " — " + candidate.name + (rank >= 0 ? ", place " + (rank + 1) : "")}>
+                    <Portrait candidate={candidate} />
+                    {rank >= 0 && <span className="candidate-rank" aria-hidden="true">{rank + 1}</span>}
+                    <span className="candidate-label"><strong>{candidate.region}</strong><span>{candidate.name}</span></span>
+                  </button>
+                  {photoCount > 0 && <button className="candidate-photos" type="button" aria-haspopup="dialog"
+                    aria-label={"Voir les photos de " + candidate.name} onClick={() => setGalleryId(candidate.id)}>
+                    <Camera size={17} aria-hidden="true" /> {photoCount}
+                  </button>}
+                </article>
               );
             })}
           </div>
         </section>
       </div>
+      {gallery && <PortraitGallery key={gallery.id} candidate={gallery} onClose={() => setGalleryId(null)} />}
       {picks.length > 0 && <a className="mobile-return" href="#pronostic"><Crown size={17} /> Mon Top 5 · {picks.length}/5</a>}
     </main>
   );

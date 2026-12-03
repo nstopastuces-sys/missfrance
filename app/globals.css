@@ -143,7 +143,10 @@ input[type=file]::file-selector-button { margin-right: 10px; border: 1px solid #
 .search input:focus-visible { outline: 0; }
 .search:focus-within { outline: 3px solid var(--gold); outline-offset: 3px; }
 .candidate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.candidate-card { position: relative; padding: 0; border: 1px solid #523661; border-radius: 15px; text-align: left; min-width: 0; overflow: hidden; background: #24152e; color: var(--text); transition: transform .18s, border-color .18s; }
+.candidate-tile { position: relative; min-width: 0; }
+.candidate-card { position: relative; width: 100%; height: 100%; padding: 0; border: 1px solid #523661; border-radius: 15px; text-align: left; min-width: 0; overflow: hidden; background: #24152e; color: var(--text); transition: transform .18s, border-color .18s; }
+.candidate-photos { position: absolute; z-index: 1; top: 6px; left: 6px; display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 36px; min-width: 44px; padding: 4px 8px; border: 1px solid #ffffff50; border-radius: 9px; background: #24152eed; color: #fff; font-weight: 700; }
+.candidate-photos:hover { background: #492852; }
 .candidate-card:enabled:hover { transform: translateY(-2px); border-color: var(--pink); }
 .candidate-card.picked { border-color: var(--gold); }
 .candidate-card > .portrait { width: 100%; aspect-ratio: 1.45; border-radius: 0; }
@@ -158,6 +161,14 @@ input[type=file]::file-selector-button { margin-right: 10px; border: 1px solid #
 .portrait-sparkle { position: absolute; top: 10%; right: 12%; color: #ffdf9c; opacity: .6; }
 .stat-list .portrait-sparkle, .candidate-editor .portrait-sparkle { display: none; }
 .portrait img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; object-position: center 32%; }
+.portrait-gallery { width: min(94vw, 560px); max-height: 94dvh; padding: 16px; border: 1px solid #614270; border-radius: 18px; background: #24152e; color: var(--text); }
+.portrait-gallery::backdrop { background: #120b18d9; }
+.portrait-gallery-header, .portrait-gallery-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.portrait-gallery-header h2, .portrait-gallery-header p { margin: 0; }
+.portrait-gallery-header p { color: var(--muted); }
+.portrait-gallery-photo { display: block; width: 100%; height: min(60dvh, 530px); margin: 14px 0; object-fit: contain; border-radius: 10px; background: #190e21; }
+.portrait-gallery-controls { justify-content: center; }
+.portrait-gallery-controls span { min-width: 4ch; text-align: center; }
 .hue-1 { --t1: #825385; --t2: #3d2448; }
 .hue-2 { --t1: #825167; --t2: #3f1d39; }
 .hue-3 { --t1: #79585f; --t2: #382136; }
@@ -228,9 +239,10 @@ input[type=file]::file-selector-button { margin-right: 10px; border: 1px solid #
 .admin-login > section { width: min(100%, 485px); margin-inline: auto; }
 .admin-login h1 { font-size: clamp(2.3rem, 6vw, 3.5rem); margin-bottom: 6px; }
 .demo-note { display: inline-block; width: fit-content; margin-top: 9px; padding: 4px 8px; border-radius: 6px; color: var(--gold); background: #423044; font-size: .88rem; }
-.admin-tabs { display: flex; gap: 5px; border: 1px solid var(--line); padding: 4px; border-radius: 12px; width: fit-content; max-width: 100%; margin: 14px 0 16px; background: #1b1024; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 5px; border: 1px solid var(--line); padding: 4px; border-radius: 12px; width: fit-content; max-width: 100%; margin: 14px 0 16px; background: #1b1024; }
 .admin-tabs button { padding: 8px 12px; border-radius: 8px; color: var(--muted); font-weight: 720; }
 .admin-tabs button[aria-pressed=true] { background: #3c2547; color: var(--text); }
+.admin-display .qr-image { width: min(192px, 100%); }
 .admin-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .admin-panel > h2 { margin-bottom: 11px; }
 .admin-panel > h3 { margin: 18px 0 8px; }
@@ -263,6 +275,9 @@ input[type=file]::file-selector-button { margin-right: 10px; border: 1px solid #
 .candidate-editor summary > svg { color: var(--pink); flex-shrink: 0; }
 .candidate-form > label { flex: 1 1 160px; }
 .portrait-editor { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; }
+.portrait-editor-list { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.portrait-editor-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.portrait-editor-list a { display: inline-flex; }
 
 @media (max-width: 950px) {
   .frame { width: min(100% - 40px, 1180px); }

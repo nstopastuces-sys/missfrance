@@ -7,6 +7,22 @@ import { usePolling } from "@/lib/client";
 import { Results } from "./results";
 import { Feedback, QR, Status } from "./shared";
 
+export function GameDisplay({ game }: { game: PublicGame }) {
+  return <>
+    <section className="panel screen-overview">
+      <div><Status phase={game.phase} />
+        <h2>{game.phase === "open" ? "Scanne pour rejoindre le jeu" : game.phase === "locked" ? "Les jeux sont faits !" : game.phase === "finalists" ? "Les finalistes sont là !" : "Le verdict est tombé !"}</h2>
+        <div className="screen-stats">
+          <div><Users size={26} /><strong>{game.players.length}</strong><span>{game.players.length === 1 ? "participant" : "participants"}</span></div>
+          <div><TicketCheck size={26} /><strong>{game.completed}</strong><span>{game.completed === 1 ? "pronostic terminé" : "pronostics terminés"}</span></div>
+        </div>
+      </div>
+      <QR url={game.joinUrl} />
+    </section>
+    {game.phase !== "open" && <Results game={game} screen />}
+  </>;
+}
+
 export function Screen() {
   const { data: game, error, refresh } = usePolling<PublicGame>("/api/game?screen=1", 3500);
   const [available, setAvailable] = useState(false);
@@ -38,19 +54,7 @@ export function Screen() {
       </button>}
     </div>
     <Feedback error={notice || error?.message} />
-    {game ? <>
-      <section className="panel screen-overview">
-        <div><Status phase={game.phase} />
-          <h2>{game.phase === "open" ? "Scanne pour rejoindre le jeu" : game.phase === "locked" ? "Les jeux sont faits !" : game.phase === "finalists" ? "Les finalistes sont là !" : "Le verdict est tombé !"}</h2>
-          <div className="screen-stats">
-            <div><Users size={26} /><strong>{game.players.length}</strong><span>{game.players.length === 1 ? "participant" : "participants"}</span></div>
-            <div><TicketCheck size={26} /><strong>{game.completed}</strong><span>{game.completed === 1 ? "pronostic terminé" : "pronostics terminés"}</span></div>
-          </div>
-        </div>
-        <QR url={game.joinUrl} />
-      </section>
-      {game.phase !== "open" && <Results game={game} screen />}
-    </> : <section className="panel loading-panel">
+    {game ? <GameDisplay game={game} /> : <section className="panel loading-panel">
       {error ? <button className="button secondary" onClick={() => void refresh()}>Réessayer</button> : <p role="status">Le jury s’installe…</p>}
     </section>}
   </main>;

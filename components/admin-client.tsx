@@ -4,13 +4,16 @@ import { Camera, ChevronDown, ClipboardList, Crown, Download, Link2, LockKeyhole
 import { useRef, useState, type FormEvent } from "react";
 import type { AdminAction, AdminGame, Candidate, Player } from "@/lib/game";
 import { browserUuid, copyLink, errorText, requestJson, send, usePolling } from "@/lib/client";
+import { candidatePortraits, publicGame } from "@/lib/presentation";
 import { avatars, places, searchKey } from "@/lib/roster";
-import { Feedback, PickSlots, Portrait, QR, Status } from "./shared";
+import { GameDisplay } from "./screen";
+import { Feedback, PickSlots, Portrait, portraitUrl, QR, Status } from "./shared";
 
 const api = "/api/admin";
+const tabs = ["Soirée", "QR et classements", "Participants", "Candidates"] as const;
 type Run = (action: AdminAction, success: string) => Promise<boolean>;
 type Upload = (form: FormData, success: string) => Promise<boolean>;
-type Tab = "Soirée" | "Participants" | "Candidates";
+type Tab = (typeof tabs)[number];
 
 function TopFiveForm({ candidates, ordered, initial = [], disabled, onSubmit }: {
   candidates: Candidate[]; ordered: boolean; initial?: string[]; disabled: boolean; onSubmit: (picks: string[]) => void;
@@ -151,16 +154,25 @@ function Participants({ game, busy, run, notify }: { game: AdminGame; busy: bool
 function CandidateEditor({ candidate, busy, run, upload }: { candidate: Candidate; busy: boolean; run: Run; upload: Upload }) {
   const [file, setFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  async function portrait(remove = false) {
-    if (!file && !remove) return;
+  const photos = candidatePortraits(candidate);
+
+  async function savePhoto(replace = false) {
+    if (!file) return;
     const form = new FormData();
     form.set("id", candidate.id);
-    if (file && !remove) form.set("photo", file);
-    else form.set("remove", "yes");
-    if (await upload(form, remove ? "Portrait supprimé." : "Portrait mis à jour.")) {
+    form.set("photo", file);
+    if (!replace) form.set("add", "yes");
+    if (await upload(form, replace ? "Photo principale remplacée." : "Photo ajoutée.")) {
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
     }
+  }
+
+  function removePhoto(key: string) {
+    const form = new FormData();
+    form.set("id", candidate.id);
+    form.set("remove", key);
+    void upload(form, "Photo retirée.");
   }
 
   return <details className="admin-list-item candidate-editor">
@@ -175,12 +187,22 @@ function CandidateEditor({ candidate, busy, run, upload }: { candidate: Candidat
       <button type="submit" className="button secondary" disabled={busy}>Enregistrer</button>
     </form>
     <div className="portrait-editor">
-      <label>Portrait autorisé <small>JPEG, PNG ou WebP · 3 Mio maximum</small>
+      {photos.length > 0 && <ul className="portrait-editor-list">
+        {photos.map((key, index) => <li key={key}>
+          <a href={portraitUrl(key)} target="_blank" rel="noopener" aria-label={"Ouvrir la photo " + (index + 1) + " de " + candidate.name}>
+            <Portrait candidate={candidate} photo={key} />
+          </a>
+          <span>{index === 0 ? "Photo principale" : "Photo " + (index + 1)}</span>
+          <button type="button" className="icon-button danger" disabled={busy}
+            aria-label={"Retirer la photo " + (index + 1) + " de " + candidate.name} onClick={() => removePhoto(key)}><Trash2 size={16} /></button>
+        </li>)}
+      </ul>}
+      <label>Ajouter une photo <small>JPEG, PNG ou WebP · 3 Mio maximum</small>
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
       </label>
       <div className="form-actions">
-        <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void portrait()}><Camera size={17} /> {candidate.portrait ? "Remplacer le portrait" : "Ajouter le portrait"}</button>
-        {candidate.portrait && <button type="button" className="button danger" disabled={busy} onClick={() => void portrait(true)}>Retirer le portrait</button>}
+        <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void savePhoto()}><Camera size={17} /> Ajouter à la galerie</button>
+        {candidate.portrait && <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void savePhoto(true)}>Remplacer la photo principale</button>}
       </div>
     </div>
   </details>;
@@ -262,10 +284,14 @@ export function AdminClient({ demo }: { demo: boolean }) {
     </div>
     {demo && <p className="demo-note">Données de démonstration</p>}
     <div className="admin-tabs" role="group" aria-label="Sections de l’administration">
-      {(["Soirée", "Participants", "Candidates"] as const).map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => { setTab(name); notify(""); }}>{name}</button>)}
+      {tabs.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => { setTab(name); notify(""); }}>{name}</button>)}
     </div>
     <Feedback error={status.error || network?.message} message={status.message} />
     {tab === "Soirée" && <Evening key={game.round} game={game} busy={busy} run={run} />}
+    {tab === "QR et classements" && <div className="admin-display">
+      <GameDisplay game={{ ...publicGame(game, null), joinUrl: game.joinUrl }} />
+      {(game.phase === "open" || game.phase === "locked") && <p>Le classement s’affichera après l’annonce des cinq finalistes.</p>}
+    </div>}
     {tab === "Participants" && <Participants game={game} busy={busy} run={run} notify={notify} />}
     {tab === "Candidates" && <CandidateAdmin game={game} busy={busy} run={run} upload={upload} />}
   </main>;

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { roster, searchKey } from "./roster.ts";
-import { rankPredictions } from "./scoring.ts";
+
+export { publicGame, type PublicGame } from "./presentation.ts";
 
 export const phases = ["open", "locked", "finalists", "final"] as const;
 export type Phase = (typeof phases)[number];
-export type Candidate = { id: string; region: string; name: string; portrait: string | null };
+export type Candidate = { id: string; region: string; name: string; portrait: string | null; extraPortraits?: string[] };
 export type Player = { id: string; name: string; avatar: string };
 export type Prediction = { playerId: string; picks: string[]; revision: string; savedAt: string };
 export type Game = {
@@ -33,6 +34,33 @@ export class GameError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+type PortraitChange = { type: "add" | "replace"; key: string } | { type: "remove"; key?: string };
+
+export function updateCandidatePortrait(candidate: Candidate, change: PortraitChange) {
+  const primary = candidate.portrait;
+  const extras = candidate.extraPortraits ?? [];
+
+  if (change.type === "add" && primary) {
+    candidate.extraPortraits = [...extras, change.key];
+    return null;
+  }
+  if (change.type !== "remove") {
+    candidate.portrait = change.key;
+    return primary;
+  }
+
+  const key = change.key ?? primary;
+  if (!key) return null;
+  if (key === primary) {
+    candidate.portrait = extras[0] ?? null;
+    candidate.extraPortraits = extras.slice(1);
+  } else {
+    if (!extras.includes(key)) throw new GameError("Photo introuvable pour cette candidate.", 404);
+    candidate.extraPortraits = extras.filter((extra) => extra !== key);
+  }
+  return key;
 }
 
 export function initialGame(demo = false): Game {
@@ -142,24 +170,4 @@ export function administer(game: Game, round: string, action: AdminAction) {
   }
 }
 
-export function publicGame(game: Game, playerId: string | null) {
-  const official = game.phase === "final" ? game.result : game.finalists;
-  const currentPlayer = game.players.find((player) => player.id === playerId) ?? null;
-  return {
-    round: game.round,
-    phase: game.phase,
-    candidates: game.candidates,
-    players: game.players,
-    completed: game.predictions.length,
-    currentPlayer,
-    ownPrediction: game.predictions.find((entry) => entry.playerId === currentPlayer?.id) ?? null,
-    predictions: game.phase === "open" ? [] : game.predictions.map(({ playerId: id, picks }) => ({ playerId: id, picks })),
-    official,
-    ranking: official.length === 5
-      ? rankPredictions(game.predictions.map(({ playerId: id, picks }) => ({ id, picks })), official, game.phase === "finalists")
-      : [],
-  };
-}
-
-export type PublicGame = ReturnType<typeof publicGame> & { joinUrl: string };
 export type AdminGame = Game & { joinUrl: string; demo: boolean };

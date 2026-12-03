@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { administer, initialGame, publicGame, savePrediction } from "../lib/game.ts";
+import { administer, initialGame, publicGame, savePrediction, updateCandidatePortrait } from "../lib/game.ts";
+import { candidatePortraits } from "../lib/presentation.ts";
+
+test("les photos ajoutées préservent les anciens portraits et suivent la candidate après un retrait", () => {
+  const game = initialGame();
+  const [candidate] = game.candidates;
+  candidate.portrait = "original.webp";
+
+  assert.deepEqual(candidatePortraits(candidate), ["original.webp"]);
+  assert.equal(updateCandidatePortrait(candidate, { type: "add", key: "autre.webp" }), null);
+  assert.equal(updateCandidatePortrait(candidate, { type: "add", key: "troisieme.webp" }), null);
+  assert.equal(updateCandidatePortrait(candidate, { type: "replace", key: "principal.webp" }), "original.webp");
+  assert.throws(() => updateCandidatePortrait(candidate, { type: "remove", key: "inconnue.webp" }), /introuvable/);
+  assert.deepEqual(candidatePortraits(candidate), ["principal.webp", "autre.webp", "troisieme.webp"]);
+  assert.equal(updateCandidatePortrait(candidate, { type: "remove", key: "troisieme.webp" }), "troisieme.webp");
+  assert.equal(updateCandidatePortrait(candidate, { type: "remove", key: "principal.webp" }), "principal.webp");
+  assert.equal(candidate.portrait, "autre.webp");
+
+  administer(game, game.round, { type: "reset" });
+  assert.deepEqual(candidatePortraits(publicGame(game, null).candidates[0]), ["autre.webp"]);
+});
 
 test("le jeu masque les autres pronostics puis révèle chaque étape", () => {
   const game = initialGame(true);

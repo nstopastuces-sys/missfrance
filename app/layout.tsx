@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Crown, Monitor, Settings2 } from "lucide-react";
+import { Crown, Settings2 } from "lucide-react";
 import Link from "next/link";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/playfair-display";
@@ -24,7 +24,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <nav aria-label="Navigation principale">
               <Link href="/" className="nav-play">Jouer</Link>
-              <Link href="/ecran"><Monitor size={17} /> <span>Grand écran</span></Link>
               <Link href="/admin" aria-label="Administration" title="Administration"><Settings2 size={18} /></Link>
             </nav>
           </div>
